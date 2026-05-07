@@ -1992,3 +1992,61 @@ class TestSendSignalChunking:
         # Only the existing file made it into the RPC
         params = fake.calls[0]["payload"]["params"]
         assert len(params["attachments"]) == 1
+class TestSendWechatPad:
+    """_send_wechatpad uses httpx to send messages."""
+
+    class _Resp:
+        def __init__(self, status_code=200, json_data=None, text=""):
+            self.status_code = status_code
+            self._json_data = json_data or {}
+            self.text = text
+
+        def json(self):
+            return self._json_data
+
+    def test_wechatpad_sends_to_correct_url(self, monkeypatch):
+        called = {}
+
+        class _Client:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def post(self, url, headers=None, json=None):
+                called["url"] = url
+                called["headers"] = headers
+                called["json"] = json
+                return TestSendWechatPad._Resp(200, {"success": True, "messageId": "msg-1"})
+
+        monkeypatch.setattr("httpx.AsyncClient", lambda timeout=30.0: _Client())
+
+        from tools.send_message_tool import _send_wechatpad
+        result = asyncio.run(_send_wechatpad("secret-key", {"base_url": "http://api.test"}, "wxid_123", "hello wechat"))
+
+        assert result["success"] is True
+        assert result["message_id"] == "msg-1"
+        assert called["url"] == "http://api.test/sendText"
+        assert called["json"]["key"] == "secret-key"
+        assert called["json"]["chatId"] == "wxid_123"
+        assert called["json"]["message"] == "hello wechat"
+
+    def test_wechatpad_failure_returns_error(self, monkeypatch):
+        class _Client:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def post(self, url, headers=None, json=None):
+                return TestSendWechatPad._Resp(200, {"success": False, "message": "denied"})
+
+        monkeypatch.setattr("httpx.AsyncClient", lambda timeout=30.0: _Client())
+
+        from tools.send_message_tool import _send_wechatpad
+        result = asyncio.run(_send_wechatpad("key", {"base_url": "http://api.test"}, "wxid_123", "hi"))
+
+        assert "error" in result
+        assert "denied" in result["error"]

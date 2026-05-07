@@ -79,6 +79,8 @@ class Platform(Enum):
     BLUEBUBBLES = "bluebubbles"
     QQBOT = "qqbot"
     YUANBAO = "yuanbao"
+    WECHATPAD = "wechatpad"
+
     @classmethod
     def _missing_(cls, value):
         """Accept unknown platform names only for known plugin adapters.
@@ -346,6 +348,9 @@ _PLATFORM_CONNECTED_CHECKERS: dict[Platform, Callable[[PlatformConfig], bool]] =
     Platform.DINGTALK: lambda cfg: bool(
         (cfg.extra.get("client_id") or os.getenv("DINGTALK_CLIENT_ID"))
         and (cfg.extra.get("client_secret") or os.getenv("DINGTALK_CLIENT_SECRET"))
+    ),
+    Platform.WECHATPAD: lambda cfg: bool(
+        cfg.extra.get("base_url") and cfg.extra.get("key")
     ),
 }
 
@@ -949,6 +954,7 @@ def _validate_gateway_config(config: "GatewayConfig") -> None:
         Platform.MATTERMOST: "MATTERMOST_TOKEN",
         Platform.MATRIX: "MATRIX_ACCESS_TOKEN",
         Platform.WEIXIN: "WEIXIN_TOKEN",
+        Platform.WECHATPAD: "WECHATPAD_KEY",
     }
     for platform, pconfig in config.platforms.items():
         if not pconfig.enabled:
@@ -1324,6 +1330,62 @@ def _apply_env_overrides(config: GatewayConfig) -> None:
             "host": os.getenv("WECOM_CALLBACK_HOST", "0.0.0.0"),
             "port": int(os.getenv("WECOM_CALLBACK_PORT", "8645")),
         })
+
+    # WechatPad (personal WeChat via Pad bridge)
+    wechatpad_base_url = os.getenv("WECHATPAD_BASE_URL", "").strip()
+    wechatpad_key = os.getenv("WECHATPAD_KEY", "").strip()
+    if wechatpad_base_url and wechatpad_key:
+        if Platform.WECHATPAD not in config.platforms:
+            config.platforms[Platform.WECHATPAD] = PlatformConfig()
+        config.platforms[Platform.WECHATPAD].enabled = True
+        extra = config.platforms[Platform.WECHATPAD].extra
+        extra.update({
+            "base_url": wechatpad_base_url.rstrip("/"),
+            "key": wechatpad_key,
+            "receive_mode": os.getenv("WECHATPAD_RECEIVE_MODE", "websocket"),
+            "webhook_port": int(os.getenv("WECHATPAD_WEBHOOK_PORT", "8059")),
+            "webhook_path": os.getenv("WECHATPAD_WEBHOOK_PATH", "/wechatpad-webhook"),
+        })
+        wechatpad_webhook_host = os.getenv("WECHATPAD_WEBHOOK_HOST", "").strip()
+        if wechatpad_webhook_host:
+            extra["webhook_host"] = wechatpad_webhook_host
+        wechatpad_self_id = os.getenv("WECHATPAD_SELF_ID", "").strip()
+        if wechatpad_self_id:
+            extra["self_id"] = wechatpad_self_id
+        wechatpad_allow_thinking_tags = os.getenv("WECHATPAD_ALLOW_THINKING_TAGS", "").strip()
+        if wechatpad_allow_thinking_tags:
+            extra["allow_thinking_tags"] = wechatpad_allow_thinking_tags
+        wechatpad_dm_policy = os.getenv("WECHATPAD_DM_POLICY", "").strip().lower()
+        if wechatpad_dm_policy:
+            extra["dm_policy"] = wechatpad_dm_policy
+        wechatpad_group_policy = os.getenv("WECHATPAD_GROUP_POLICY", "").strip().lower()
+        if wechatpad_group_policy:
+            extra["group_policy"] = wechatpad_group_policy
+        wechatpad_allowed_users = os.getenv("WECHATPAD_ALLOWED_USERS", "").strip()
+        if wechatpad_allowed_users:
+            extra["allow_from"] = wechatpad_allowed_users
+        wechatpad_group_allowed_users = os.getenv("WECHATPAD_GROUP_ALLOWED_USERS", "").strip()
+        if wechatpad_group_allowed_users:
+            extra["group_allow_from"] = wechatpad_group_allowed_users
+        wechatpad_text_batch_delay = os.getenv("WECHATPAD_TEXT_BATCH_DELAY_SECONDS", "").strip()
+        if wechatpad_text_batch_delay:
+            extra["text_batch_delay_seconds"] = wechatpad_text_batch_delay
+        wechatpad_text_batch_max_messages = os.getenv("WECHATPAD_TEXT_BATCH_MAX_MESSAGES", "").strip()
+        if wechatpad_text_batch_max_messages:
+            extra["text_batch_max_messages"] = wechatpad_text_batch_max_messages
+        wechatpad_text_batch_max_chars = os.getenv("WECHATPAD_TEXT_BATCH_MAX_CHARS", "").strip()
+        if wechatpad_text_batch_max_chars:
+            extra["text_batch_max_chars"] = wechatpad_text_batch_max_chars
+        wechatpad_ref_index_max_entries = os.getenv("WECHATPAD_REF_INDEX_MAX_ENTRIES", "").strip()
+        if wechatpad_ref_index_max_entries:
+            extra["ref_index_max_entries"] = wechatpad_ref_index_max_entries
+    wechatpad_home = os.getenv("WECHATPAD_HOME_CHANNEL", "").strip()
+    if wechatpad_home and Platform.WECHATPAD in config.platforms:
+        config.platforms[Platform.WECHATPAD].home_channel = HomeChannel(
+            platform=Platform.WECHATPAD,
+            chat_id=wechatpad_home,
+            name=os.getenv("WECHATPAD_HOME_CHANNEL_NAME", "Home"),
+        )
 
     # Weixin (personal WeChat via iLink Bot API)
     weixin_token = os.getenv("WEIXIN_TOKEN")

@@ -109,6 +109,7 @@ def _configured_platforms() -> list[str]:
         "homeassistant": "HASS_TOKEN",
         "dingtalk": "DINGTALK_CLIENT_ID",
         "feishu": "FEISHU_APP_ID",
+        "wechatpad": "WECHATPAD_KEY",
         "wecom": "WECOM_BOT_ID",
         "wecom_callback": "WECOM_CALLBACK_CORP_ID",
         "weixin": "WEIXIN_ACCOUNT_ID",

@@ -476,6 +476,7 @@ async def _send_to_platform(platform, pconfig, chat_id, message, thread_id=None,
         Platform.TELEGRAM: TelegramAdapter.MAX_MESSAGE_LENGTH if _telegram_available else 4096,
         Platform.DISCORD: DiscordAdapter.MAX_MESSAGE_LENGTH,
         Platform.SLACK: SlackAdapter.MAX_MESSAGE_LENGTH,
+        Platform.WECHATPAD: 2000,
     }
     if _feishu_available:
         _MAX_LENGTHS[Platform.FEISHU] = FeishuAdapter.MAX_MESSAGE_LENGTH
@@ -627,6 +628,8 @@ async def _send_to_platform(platform, pconfig, chat_id, message, thread_id=None,
             result = await _send_feishu(pconfig, chat_id, chunk, thread_id=thread_id)
         elif platform == Platform.WECOM:
             result = await _send_wecom(pconfig.extra, chat_id, chunk)
+        elif platform == Platform.WECHATPAD:
+            result = await _send_wechatpad(pconfig.token, pconfig.extra, chat_id, chunk)
         elif platform == Platform.BLUEBUBBLES:
             result = await _send_bluebubbles(pconfig.extra, chat_id, chunk)
         elif platform == Platform.QQBOT:
@@ -1549,6 +1552,39 @@ async def _send_weixin(pconfig, chat_id, message, media_files=None):
         )
     except Exception as e:
         return _error(f"Weixin send failed: {e}")
+
+
+async def _send_wechatpad(token, extra, chat_id, message):
+    """Send via WechatPad-compatible API."""
+    try:
+        import httpx
+    except ImportError:
+        return {"error": "httpx not installed"}
+    try:
+        base_url = (extra.get("base_url") or os.getenv("WECHATPAD_BASE_URL", "")).rstrip("/")
+        token = token or os.getenv("WECHATPAD_KEY", "")
+        if not base_url or not token:
+            return {"error": "WechatPad not configured (WECHATPAD_BASE_URL, WECHATPAD_KEY required)"}
+
+        url = f"{base_url}/sendText"
+        headers = {"Content-Type": "application/json"}
+        payload = {
+            "key": token,
+            "chatId": chat_id,
+            "message": message,
+        }
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code != 200:
+                body = resp.text
+                return _error(f"WechatPad API error ({resp.status_code}): {body}")
+            data = resp.json()
+            if not data.get("success"):
+                return _error(f"WechatPad API error: {data.get('message', 'unknown')}")
+
+        return {"success": True, "platform": "wechatpad", "chat_id": chat_id, "message_id": data.get("messageId")}
+    except Exception as e:
+        return _error(f"WechatPad send failed: {e}")
 
 
 async def _send_bluebubbles(extra, chat_id, message):

@@ -3416,6 +3416,13 @@ class GatewayRunner:
                 return None
             return WeComAdapter(config)
 
+        elif platform == Platform.WECHATPAD:
+            from gateway.platforms.wechatpad import WechatPadAdapter, check_wechatpad_requirements
+            if not check_wechatpad_requirements():
+                logger.warning("WechatPad: httpx missing or WECHATPAD_BASE_URL/KEY not configured")
+                return None
+            return WechatPadAdapter(config)
+
         elif platform == Platform.WEIXIN:
             from gateway.platforms.weixin import WeixinAdapter, check_weixin_requirements
             if not check_weixin_requirements():

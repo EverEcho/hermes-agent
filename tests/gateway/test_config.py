@@ -299,6 +299,55 @@ class TestLoadGatewayConfig:
 
         assert config.always_log_local is False
 
+    def test_apply_env_overrides_configures_wechatpad_acl_and_runtime(self):
+        config = GatewayConfig()
+
+        with patch.dict(
+            os.environ,
+            {
+                "WECHATPAD_BASE_URL": "https://wechatpad.example.com/",
+                "WECHATPAD_KEY": "secret-key",
+                "WECHATPAD_RECEIVE_MODE": "webhook",
+                "WECHATPAD_WEBHOOK_HOST": "0.0.0.0",
+                "WECHATPAD_WEBHOOK_PORT": "9001",
+                "WECHATPAD_WEBHOOK_PATH": "/hook",
+                "WECHATPAD_SELF_ID": "wxid_self",
+                "WECHATPAD_DM_POLICY": "allowlist",
+                "WECHATPAD_GROUP_POLICY": "allowlist",
+                "WECHATPAD_ALLOWED_USERS": "wxid_1,wxid_2",
+                "WECHATPAD_GROUP_ALLOWED_USERS": "123@chatroom,456@chatroom",
+                "WECHATPAD_ALLOW_THINKING_TAGS": "true",
+                "WECHATPAD_TEXT_BATCH_DELAY_SECONDS": "0.7",
+                "WECHATPAD_TEXT_BATCH_MAX_MESSAGES": "6",
+                "WECHATPAD_TEXT_BATCH_MAX_CHARS": "5000",
+                "WECHATPAD_REF_INDEX_MAX_ENTRIES": "9000",
+                "WECHATPAD_HOME_CHANNEL": "wxid_1",
+                "WECHATPAD_HOME_CHANNEL_NAME": "Primary DM",
+            },
+            clear=True,
+        ):
+            _apply_env_overrides(config)
+
+        platform_config = config.platforms[Platform.WECHATPAD]
+        assert platform_config.enabled is True
+        assert platform_config.extra["base_url"] == "https://wechatpad.example.com"
+        assert platform_config.extra["key"] == "secret-key"
+        assert platform_config.extra["receive_mode"] == "webhook"
+        assert platform_config.extra["webhook_host"] == "0.0.0.0"
+        assert platform_config.extra["webhook_port"] == 9001
+        assert platform_config.extra["webhook_path"] == "/hook"
+        assert platform_config.extra["self_id"] == "wxid_self"
+        assert platform_config.extra["dm_policy"] == "allowlist"
+        assert platform_config.extra["group_policy"] == "allowlist"
+        assert platform_config.extra["allow_from"] == "wxid_1,wxid_2"
+        assert platform_config.extra["group_allow_from"] == "123@chatroom,456@chatroom"
+        assert platform_config.extra["allow_thinking_tags"] == "true"
+        assert platform_config.extra["text_batch_delay_seconds"] == "0.7"
+        assert platform_config.extra["text_batch_max_messages"] == "6"
+        assert platform_config.extra["text_batch_max_chars"] == "5000"
+        assert platform_config.extra["ref_index_max_entries"] == "9000"
+        assert platform_config.home_channel == HomeChannel(Platform.WECHATPAD, "wxid_1", "Primary DM")
+
     def test_bridges_discord_channel_prompts_from_config_yaml(self, tmp_path, monkeypatch):
         hermes_home = tmp_path / ".hermes"
         hermes_home.mkdir()

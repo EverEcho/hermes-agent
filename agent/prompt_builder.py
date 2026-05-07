@@ -414,6 +414,12 @@ PLATFORM_HINTS = {
         "documents. You can also include image URLs in markdown format ![alt](url) and they "
         "will be downloaded and sent as native media when possible."
     ),
+    "wechatpad": (
+        "You are communicating via WechatPad (personal WeChat via a pad bridge). Markdown "
+        "rendering is unreliable here, so prefer plain text and keep replies compact. "
+        "Avoid long, heavily formatted answers. If the user asks for media, use native "
+        "media delivery when supported by the adapter rather than markdown links."
+    ),
     "wecom": (
         "You are on WeCom (企业微信 / Enterprise WeChat). Markdown formatting is supported. "
         "You CAN send media files natively — to deliver a file to the user, include "
